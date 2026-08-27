@@ -1,0 +1,781 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Pipeline Checkpoint</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🚩</text></svg>" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #F3F5F8;
+    --paper-raised: #FFFFFF;
+    --ink: #161A22;
+    --ink-dim: #565E6C;
+    --line: #DADFE7;
+    --accent: #1B6E76;
+    --accent-ink: #0E4247;
+    --accent-soft: #DCEEEF;
+    --good: #2F8558;
+    --good-soft: #E1F3E8;
+    --bad: #C4483C;
+    --bad-soft: #FBE4E1;
+    --radius: 10px;
+    --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: 'Source Sans 3', -apple-system, 'Segoe UI', Roboto, sans-serif;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #12151B;
+      --paper-raised: #1B1F27;
+      --ink: #E7EAF0;
+      --ink-dim: #9AA2B2;
+      --line: #2B303B;
+      --accent: #4FB8C0;
+      --accent-ink: #BCEEF1;
+      --accent-soft: #1D3A3D;
+      --good: #5FBE86;
+      --good-soft: #16301F;
+      --bad: #E1685A;
+      --bad-soft: #3A1E1B;
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --paper: #12151B;
+    --paper-raised: #1B1F27;
+    --ink: #E7EAF0;
+    --ink-dim: #9AA2B2;
+    --line: #2B303B;
+    --accent: #4FB8C0;
+    --accent-ink: #BCEEF1;
+    --accent-soft: #1D3A3D;
+    --good: #5FBE86;
+    --good-soft: #16301F;
+    --bad: #E1685A;
+    --bad-soft: #3A1E1B;
+  }
+
+  * { box-sizing: border-box; }
+  html { color-scheme: light dark; }
+
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+
+  a { color: var(--accent); }
+
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  /* ---------- top bar ---------- */
+  header.bar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: color-mix(in srgb, var(--paper) 88%, transparent);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line);
+  }
+  .bar-inner {
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    flex-wrap: wrap;
+  }
+  .bar-title {
+    font-family: var(--mono);
+    font-weight: 700;
+    font-size: 0.95rem;
+    color: var(--ink);
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .bar-title .flag { color: var(--accent); }
+  .bar-stats {
+    margin-left: auto;
+    display: flex;
+    gap: 14px;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    color: var(--ink-dim);
+  }
+  .bar-stats b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .jump {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    width: 100%;
+    padding-top: 2px;
+  }
+  .jump a {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    text-decoration: none;
+    color: var(--ink-dim);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 4px 10px;
+    transition: color .15s, border-color .15s, background .15s;
+  }
+  .jump a:hover { color: var(--accent-ink); border-color: var(--accent); background: var(--accent-soft); }
+
+  /* ---------- shell / intro ---------- */
+  main { max-width: 780px; margin: 0 auto; padding: 36px 24px 100px; }
+
+  .intro { margin-bottom: 40px; }
+  .intro h1 {
+    font-family: var(--mono);
+    font-size: clamp(1.5rem, 1.1rem + 1.6vw, 2.1rem);
+    margin: 10px 0 12px;
+    text-wrap: balance;
+    letter-spacing: -0.01em;
+  }
+  .intro p { color: var(--ink-dim); max-width: 62ch; }
+  .intro .rule {
+    margin-top: 20px;
+    padding: 12px 16px;
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--accent);
+    border-radius: 4px;
+    background: var(--paper-raised);
+    font-size: 0.92rem;
+    color: var(--ink-dim);
+  }
+  .intro .rule strong { color: var(--ink); }
+
+  /* ---------- section ---------- */
+  section.stage {
+    margin-bottom: 34px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--paper-raised);
+    overflow: hidden;
+    scroll-margin-top: 90px;
+  }
+  .stage-head {
+    padding: 18px 22px;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .stage-head h2 {
+    font-family: var(--mono);
+    font-size: 1rem;
+    margin: 4px 0 6px;
+    color: var(--ink);
+  }
+  .stage-head .blurb { color: var(--ink-dim); font-size: 0.9rem; max-width: 52ch; }
+  .stage-count {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--ink-dim);
+    white-space: nowrap;
+    padding-top: 4px;
+  }
+  .stage-count b { color: var(--accent-ink); }
+
+  /* ---------- question ---------- */
+  .q {
+    padding: 18px 22px;
+    border-bottom: 1px solid var(--line);
+  }
+  .q:last-child { border-bottom: none; }
+  .q-top {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+  .q-tag {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.06em;
+    padding: 2px 7px;
+    border-radius: 4px;
+    border: 1px solid var(--line);
+    color: var(--ink-dim);
+    text-transform: uppercase;
+    flex-shrink: 0;
+  }
+  .q-tag.mc { color: var(--accent-ink); border-color: var(--accent); }
+  .q-prompt { font-weight: 600; }
+  .q-prompt code, .q-model code, .q-explain code {
+    font-family: var(--mono);
+    font-size: 0.88em;
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+
+  /* MC options */
+  .opts { display: flex; flex-direction: column; gap: 7px; margin-top: 10px; }
+  .opt {
+    text-align: left;
+    font-family: var(--sans);
+    font-size: 0.94rem;
+    padding: 9px 12px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+    transition: border-color .15s, background .15s, transform .1s;
+    display: flex;
+    gap: 10px;
+  }
+  .opt:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); }
+  .opt:disabled { cursor: default; }
+  .opt .k { font-family: var(--mono); color: var(--ink-dim); flex-shrink: 0; }
+  .opt.correct { border-color: var(--good); background: var(--good-soft); }
+  .opt.correct .k { color: var(--good); }
+  .opt.wrong { border-color: var(--bad); background: var(--bad-soft); }
+  .opt.wrong .k { color: var(--bad); }
+  .opt.dim:disabled { opacity: 0.45; }
+
+  .explain {
+    margin-top: 10px;
+    font-size: 0.88rem;
+    color: var(--ink-dim);
+    padding: 9px 12px;
+    background: var(--paper);
+    border-radius: 7px;
+    display: none;
+  }
+  .explain.show { display: block; }
+
+  /* open questions */
+  .reveal-btn {
+    margin-top: 10px;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    background: transparent;
+    border: 1px solid var(--accent);
+    color: var(--accent-ink);
+    padding: 6px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background .15s;
+  }
+  .reveal-btn:hover { background: var(--accent-soft); }
+  .model {
+    display: none;
+    margin-top: 12px;
+    padding: 12px 14px;
+    border-left: 3px solid var(--accent);
+    background: var(--paper);
+    border-radius: 4px;
+    font-size: 0.92rem;
+    color: var(--ink);
+  }
+  .model.show { display: block; }
+  .model .lbl {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.06em;
+    color: var(--accent-ink);
+    text-transform: uppercase;
+    display: block;
+    margin-bottom: 6px;
+  }
+  .check-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--ink-dim);
+  }
+  .check-row input { accent-color: var(--accent); width: 14px; height: 14px; }
+
+  /* footer */
+  footer.done {
+    max-width: 780px;
+    margin: 0 auto 60px;
+    padding: 0 24px;
+  }
+  .done-box {
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--paper-raised);
+    padding: 26px 24px;
+    text-align: center;
+  }
+  .done-box .score {
+    font-family: var(--mono);
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--accent-ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .done-box p { color: var(--ink-dim); margin: 8px 0 16px; }
+  .reset-btn {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    background: var(--accent);
+    color: var(--paper-raised);
+    border: none;
+    padding: 9px 18px;
+    border-radius: 7px;
+    cursor: pointer;
+  }
+  .reset-btn:hover { opacity: 0.9; }
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <div class="bar-inner">
+    <div class="bar-title"><span class="flag">🚩</span> Pipeline Checkpoint</div>
+    <div class="bar-stats">
+      <span>MC&nbsp;<b id="mcScore">0/0</b></span>
+      <span>Reviewed&nbsp;<b id="openScore">0/0</b></span>
+    </div>
+    <nav class="jump" id="jumpNav"></nav>
+  </div>
+</header>
+
+<main>
+  <div class="intro">
+    <div class="eyebrow">Steam Research — knowledge check</div>
+    <h1>Everything the pipeline has asked of you so far.</h1>
+    <p>Six sections, ordered roughly by when you hit the concept in the project. Multiple-choice questions grade themselves. The reasoning questions don't — think it through or write it down, then reveal the model answer and judge your own version against it.</p>
+    <div class="rule"><strong>No score is being reported to anyone.</strong> This resets every time you reload the page — that's intentional, it's meant to be re-taken, not archived.</div>
+  </div>
+
+  <div id="stages"></div>
+
+  <footer class="done">
+    <div class="done-box">
+      <div class="score" id="finalScore">0 / 0</div>
+      <p id="finalMsg">Answer everything above to see where you stand.</p>
+      <button class="reset-btn" id="resetBtn">Reset quiz</button>
+    </div>
+  </footer>
+</main>
+
+<script>
+const DATA = [
+  {
+    id: "env",
+    title: "Environment & Setup",
+    blurb: "The scaffolding around the code — before a single request gets sent.",
+    questions: [
+      {
+        type: "mc",
+        prompt: "What is the <code>venv</code> actually for?",
+        options: [
+          "Isolating this project's installed packages from every other Python project on the machine",
+          "Speeding up API requests",
+          "Encrypting the .env file",
+          "Automatically checkpointing scripts"
+        ],
+        correct: 0,
+        explain: "A venv is a private copy of Python's package installer just for this project — installing something here can't break a different project on your machine."
+      },
+      {
+        type: "mc",
+        prompt: "Why does the Steam API key live in <code>.env</code> instead of being written directly into <code>get_full_catalog.py</code>?",
+        options: [
+          "It loads faster from a separate file",
+          "Python can't store long strings in a .py file",
+          "Keeps the secret out of any code you might later share or commit — <code>.gitignore</code> keeps it out of a repo entirely",
+          "Steam requires keys to be file-based"
+        ],
+        correct: 2,
+        explain: "The moment a key is hardcoded, sharing the script means sharing the key. Splitting them apart means the code is shareable even before the secret-handling is fully sorted out."
+      },
+      {
+        type: "open",
+        prompt: "PowerShell refused to run <code>venv\\Scripts\\Activate.ps1</code> the first time. Was that a bug in the script, or something else? What does that distinction change about how you'd react to it?",
+        model: "It's a security default (script execution is blocked unless explicitly allowed), not a bug — nothing was actually wrong with the script. That distinction matters because the fix isn't debugging the code, it's a one-time environment adjustment: <code>Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned</code> loosens it for the current terminal only. Recognizing 'this is a permissions wall, not broken code' saves you from chasing a phantom bug."
+      },
+      {
+        type: "open",
+        prompt: "VS Code's built-in Run button and the Code Runner extension ignored each other's interpreter setting, even though both looked like 'the' way to run Python. What's the general lesson about tools that look unified but aren't?",
+        model: "Two features that look like the same system (both just 'press run and see output') can have completely separate configuration underneath. The fix — pointing <code>code-runner.executorMap</code> at the venv's python.exe directly in <code>.vscode/settings.json</code> — only became findable once that assumption ('these must share a setting') was dropped. Worth generalizing: when a setting 'isn't working,' check whether you're actually configuring the tool that's running, not a lookalike."
+      }
+    ]
+  },
+  {
+    id: "http",
+    title: "HTTP & APIs",
+    blurb: "What actually happens on the wire, and why you can't trust it blindly.",
+    questions: [
+      {
+        type: "mc",
+        prompt: "<code>response.status_code == 200</code> guarantees the response body is valid JSON.",
+        options: ["True", "False"],
+        correct: 1,
+        explain: "200 only means the server considered the request successful — the body could still be HTML, an empty string, or malformed. Always check content-type or wrap .json() in try/except."
+      },
+      {
+        type: "open",
+        prompt: "<code>get_full_catalog.py</code> asked for <code>max_results=50000</code>, but Steam has 178,276+ apps. What does the fact that it only got 50,000 back tell you about how this API is built?",
+        model: "It tells you the API caps how much a single response can hold, regardless of what you ask for — meaning it paginates. That's why the script needed a loop chasing <code>last_appid</code> / <code>have_more_results</code> instead of one call. The clue (asked for 50k, got exactly 50k, not the full catalog) is itself the signal that a hard per-response cap exists."
+      },
+      {
+        type: "open",
+        prompt: "Why check <code>response.headers.get('content-type')</code> before trusting <code>.json()</code> to work?",
+        model: "A 200 status doesn't promise a JSON body — an error page, a redirect target, or a maintenance message can all come back with status 200 and non-JSON content. Checking content-type (or wrapping the parse in try/except) catches that before it crashes a loop that's thousands of requests deep."
+      },
+      {
+        type: "mc",
+        prompt: "In <code>fetch_details()</code>, the code does <code>payload.get(str(appid))</code> rather than <code>payload.get(appid)</code>. Why?",
+        options: [
+          "JSON object keys are always strings, even when they represent a number",
+          "appid might come back as a float sometimes",
+          "Steam requires uppercase keys",
+          "It's a harmless typo that happens to still work"
+        ],
+        correct: 0,
+        explain: "JSON has no integer-keyed objects — every key is a string. Steam's response keys the result by the appid, but as text, so the Python integer has to be converted before the lookup matches."
+      },
+      {
+        type: "open",
+        prompt: "The reviews endpoint accepts <code>num_per_page=0</code>. Why does that one parameter matter for a job that's about to make 168,985 requests?",
+        model: "It tells Steam to skip returning individual review text and only send the aggregate summary (totals, score). Across a job that size, the difference between a tiny summary-only response and a full page of review text per request is a meaningful chunk of bandwidth and parse time, multiplied 168,985 times — and it's data you don't even need for this stage."
+      }
+    ]
+  },
+  {
+    id: "loops",
+    title: "Script & Loop Design",
+    blurb: "The five questions that decide a script's shape before any code gets written.",
+    questions: [
+      {
+        type: "open",
+        prompt: "Pagination loop vs. per-item loop — what's the real difference, and which of the two completed scripts uses which?",
+        model: "A pagination loop asks the <em>same</em> question repeatedly, moving a cursor forward each time, chasing pages of one big answer — that's <code>get_full_catalog.py</code> (moving <code>last_appid</code> until <code>have_more_results</code> is false). A per-item loop asks a completely separate, small question once per item in a list — that's <code>get_app_details.py</code>, one appid at a time. Not pages of one answer; many independent answers."
+      },
+      {
+        type: "open",
+        prompt: "<code>get_full_catalog.py</code> doesn't checkpoint. <code>get_app_details.py</code> does. What's the actual reasoning that decides which scripts need it?",
+        model: "It's runtime, not importance. The catalog pull finishes in under a minute — if it dies, just rerun it from zero, no loss worth avoiding. The details pull was estimated at ~99 hours — losing that to a crash is genuinely costly, so it needs to save progress as it goes and skip what's already done on restart. Rule of thumb: if the runtime is longer than you'd be willing to lose and restart from scratch, it needs checkpointing."
+      },
+      {
+        type: "open",
+        prompt: "A script's estimated runtime is 4 days and it has no checkpointing. What specifically goes wrong if it crashes on day 3?",
+        model: "Every result computed in those 3 days is gone — not saved anywhere — so the only option is starting over from appid zero. The failure isn't just 'lost time,' it's that the script has no memory of what it already finished, so it can't tell the difference between 'never tried' and 'tried and got the answer' on restart."
+      },
+      {
+        type: "open",
+        prompt: "Why is each request inside <code>get_app_details.py</code>'s loop wrapped in <code>try/except</code>, instead of letting any error just crash the script?",
+        model: "Across 178,276 requests, at least one is statistically guaranteed to time out, return something malformed, or otherwise misbehave. Without the try/except, that single failure would kill the entire multi-day run and take down every game after it with it. With it, that one row gets logged as a failure and the loop moves on to game #40,001 instead of stopping dead."
+      },
+      {
+        type: "open",
+        prompt: "Steam allows roughly 200 requests per 5 minutes. Walk through the math that turns that into a <code>time.sleep(...)</code> value — and is <code>get_app_details.py</code>'s actual value of 2.0 seconds safely above the minimum?",
+        model: "5 minutes = 300 seconds. 300 seconds / 200 requests = 1.5 seconds minimum spacing to exactly hit the limit. 2.0 seconds is above that minimum (more cautious than strictly required), which is deliberate headroom — running exactly at the limit risks tripping it on any timing jitter."
+      },
+      {
+        type: "mc",
+        prompt: "The (not-yet-built) reviews script is designed to loop over appids pulled from <code>steam_data.db</code> filtered to <code>type='game'</code>, instead of reusing <code>full_catalog.json</code> like the details script did. Why is that worth changing?",
+        options: [
+          "full_catalog.json no longer exists",
+          "SQLite queries are inherently faster than reading a JSON file",
+          "It avoids spending requests on rows that aren't games — the supply-side question only cares about actual games",
+          "Steam's API requires appids to come from a database"
+        ],
+        correct: 2,
+        explain: "The catalog includes some non-game entries. Pulling review data for those wastes requests on rows that will never feed the demand/supply calculation the pipeline is actually building toward."
+      }
+    ]
+  },
+  {
+    id: "reliability",
+    title: "Reliability Engineering",
+    blurb: "The unglamorous half of every long-running script — and the thing that already broke once.",
+    questions: [
+      {
+        type: "mc",
+        prompt: "What's the actual rule of thumb for whether a script needs checkpointing?",
+        options: [
+          "Only scripts touching a database need it",
+          "If its runtime is longer than you'd be comfortable losing and restarting from zero",
+          "Every script needs it, regardless of runtime",
+          "Only scripts with more than 3 functions need it"
+        ],
+        correct: 1,
+        explain: "It's purely about cost of loss versus cost of implementing the save/resume logic — not about database usage or code complexity."
+      },
+      {
+        type: "open",
+        prompt: "SQLite's load used <code>INSERT OR REPLACE</code> plus a <code>PRIMARY KEY</code>, which makes it safe to run twice. That safety didn't stop <code>game_details.jsonl</code> from getting 59,198 duplicate lines. Where, specifically, did idempotency not exist?",
+        model: "It existed at the database layer (re-inserting the same appid overwrites, not duplicates) but not at the file-append layer. <code>get_app_details.py</code> opens the checkpoint file in append mode with no coordination between processes — when two crawler instances ran at once (a restart happened without confirming the old one was dead), both appended freely with no shared knowledge of what the other had already written. Idempotency has to be enforced at every layer data passes through, not just the last one."
+      },
+      {
+        type: "mc",
+        prompt: "What specifically caused the 14 corrupted lines in <code>game_details.jsonl</code>?",
+        options: [
+          "A malformed API response from Steam",
+          "Two processes writing to the same file at the same time, splicing their writes together mid-line",
+          "The disk running out of space",
+          "A wrong file encoding setting"
+        ],
+        correct: 1,
+        explain: "Concurrent, uncoordinated appends can interleave at the byte level — each corrupted line was found to be missing its own beginning, consistent with a write landing mid-way through another write."
+      },
+      {
+        type: "open",
+        prompt: "Why does <code>load_rows()</code> in <code>load_to_sqlite.py</code> skip-and-count unparseable lines instead of just crashing on the first bad one?",
+        model: "Given the known duplicate/corruption issue already sitting in the file, a loader that crashes on line one bad row is useless — it would never get past the first corrupted line to load the other 168,986 good ones. Skip-and-count treats a small number of known-bad rows as an expected cost, not a fatal error, while still surfacing the count so the problem isn't silently hidden either."
+      },
+      {
+        type: "mc",
+        prompt: "<code>f.flush()</code> is called right after every <code>f.write(...)</code> in the checkpointing loop. What does that actually buy you?",
+        options: [
+          "It makes the loop run faster",
+          "It forces the write out of Python's internal buffer onto disk immediately, instead of waiting for the buffer to fill or the file to close",
+          "It validates the JSON before writing",
+          "It's required syntax for append mode"
+        ],
+        correct: 1,
+        explain: "Without flush, writes can sit in memory for a while before actually reaching disk. For a script that could be killed at any second over a multi-day run, that gap is exactly where 'checkpointed' progress could quietly not actually be saved yet."
+      }
+    ]
+  },
+  {
+    id: "sql",
+    title: "SQL & SQLite",
+    blurb: "Turning index cards into a spreadsheet you can actually ask questions of.",
+    questions: [
+      {
+        type: "open",
+        prompt: "Why do you have to define the table's columns up front, instead of just figuring them out as you go?",
+        model: "A relational table is a fixed grid — every row needs the same columns so the database knows how to store, index, and compare values consistently. Deciding columns 'as you go' would mean earlier rows don't have fields that later rows introduce, which a rigid grid can't represent. The schema is a one-time commitment that everything downstream (inserts, queries, joins) relies on staying stable."
+      },
+      {
+        type: "open",
+        prompt: "<code>price_overview</code> is a nested dictionary inside each jsonl row. Why can't you just dump that whole dictionary into one column?",
+        model: "A column holds one atomic value (a number, a string) — not a structure you'd need to re-parse to use. Dumping the nested dict in as a blob would mean every future query that wants just the price has to first extract and parse it back out, defeating the point of using a real database. Instead, you reach into the nested dict once at load time and pull out the specific fields you actually need (currency, initial, final) as their own columns."
+      },
+      {
+        type: "open",
+        prompt: "What's the actual danger of writing <code>f\"INSERT INTO games VALUES ({name})\"</code> instead of using <code>?</code> placeholders?",
+        model: "Two separate problems. First, security: gluing real data directly into SQL text is a SQL-injection vector — a value crafted to contain SQL syntax can alter the query itself. Second, correctness, which doesn't even need malice: a perfectly ordinary game title containing an apostrophe breaks the query's quoting. Placeholders hand the value to the database driver separately from the SQL text, so it's inserted as data, never interpreted as code."
+      },
+      {
+        type: "open",
+        prompt: "What does marking <code>appid</code> as <code>PRIMARY KEY</code> protect you from?",
+        model: "It guarantees no two rows can share the same appid — the database itself enforces uniqueness rather than trusting the loading script to never insert a duplicate. Combined with <code>INSERT OR REPLACE</code>, it's also what makes re-running the loader safe: a repeat appid overwrites the existing row instead of silently creating a second one."
+      },
+      {
+        type: "open",
+        prompt: "What does <code>conn.commit()</code> actually do, and what would happen if you forgot to call it?",
+        model: "Up until commit, changes exist only in a temporary working area, not permanently on disk. Commit is the 'actually save this for real' step. Forgetting it means every insert in the script could be silently lost when the connection closes — the script would appear to run successfully with no errors, but the database would end up empty or unchanged."
+      },
+      {
+        type: "mc",
+        prompt: "If you ran <code>load_to_sqlite.py</code> twice in a row on an unchanged <code>game_details.jsonl</code>, how many rows would the <code>games</code> table have afterward?",
+        options: [
+          "Double the rows — one set per run",
+          "The same number of rows as after one run — values just get overwritten in place",
+          "It would error out on the second run",
+          "Zero rows — the second run wipes the table"
+        ],
+        correct: 1,
+        explain: "That's exactly what INSERT OR REPLACE plus PRIMARY KEY buys: the operation is idempotent. Re-running it is safe, not additive."
+      }
+    ]
+  },
+  {
+    id: "bigpicture",
+    title: "The Big Picture",
+    blurb: "Why any of this is worth 99-hour unattended crawls in the first place.",
+    questions: [
+      {
+        type: "open",
+        prompt: "In your own words: what is the actual research question this entire pipeline exists to answer?",
+        model: "Roughly: for a given tag or genre, how does player demand (owners, review volume, review quality) compare to supply (number of games already serving that tag)? A tag with strong demand and thin supply is a candidate underserved niche. Steam never publishes 'what's missing' directly — the whole pipeline exists to reconstruct that signal from primary-source counts you gather yourself."
+      },
+      {
+        type: "mc",
+        prompt: "Which pipeline stage produces the <strong>supply</strong> side of the demand/supply ratio?",
+        options: ["Reviews", "Tags", "Details (price/release date)", "SteamSpy owner estimates"],
+        correct: 1,
+        explain: "Supply is measured as 'how many games already claim this tag' — that count only exists once tags are pulled per game."
+      },
+      {
+        type: "mc",
+        prompt: "Why does review <em>score</em> matter, not just review <em>count</em>?",
+        options: [
+          "It's just there for completeness",
+          "It separates 'in-demand and well-served' tags from 'in-demand but every existing entry disappoints players' — arguably the more interesting kind of underserved niche",
+          "Steam requires displaying it somewhere",
+          "It affects how the rate limit is calculated"
+        ],
+        correct: 1,
+        explain: "A tag with lots of reviews but a low average score isn't well-served — it's a niche where people showed up and were let down. That's a different, often more actionable, opportunity than a tag nobody's touched at all."
+      },
+      {
+        type: "open",
+        prompt: "Why does Stage 3 (price, free-vs-paid, release date) need to exist before you can honestly interpret Stage 5's owner-count numbers?",
+        model: "Owner counts alone can mislead — a free-to-play game will naturally rack up more 'owners' than a $60 premium title regardless of how in-demand its actual gameplay niche is. Without price/free-status as a covariate, high owner counts in a tag could just mean 'lots of free games use this tag,' not 'this tag is in real demand.' The details stage is what lets you tell those two explanations apart."
+      },
+      {
+        type: "mc",
+        prompt: "168,985 of the 168,986 rows loaded into <code>steam_data.db</code> are already <code>type='game'</code>. What does that tell you about where the real filtering work happened?",
+        options: [
+          "In Stage 7 (cleaning), which hasn't been built yet",
+          "Upstream — in get_full_catalog.py's API call flags (include_dlc=False, include_software=False, etc.)",
+          "It didn't happen — this is a bug that needs fixing",
+          "SQLite filters non-game rows automatically on insert"
+        ],
+        correct: 1,
+        explain: "The catalog pull already excluded DLC/software/videos/hardware at the API level. A separate 'games-only' filtering pass was assumed necessary early on, but turned out to be almost entirely unnecessary in practice — worth noticing when a planned step turns out to already be solved upstream."
+      },
+      {
+        type: "open",
+        prompt: "Why is 'clean' its own separate pipeline stage instead of being handled inline inside <code>load_to_sqlite.py</code>?",
+        model: "Cleaning decisions (how to handle a missing price, what to do with a duplicate appid holding conflicting values) are judgment calls — they deserve to be visible and deliberate, not buried as incidental side-logic inside a loader script where they're easy to get subtly wrong and hard to spot later. Keeping it a distinct stage also matches the pipeline's whole philosophy: each stage adds exactly one thing, so it stays testable and debuggable in isolation."
+      }
+    ]
+  }
+];
+
+const stagesEl = document.getElementById('stages');
+const jumpNav = document.getElementById('jumpNav');
+let mcTotal = 0, mcAnswered = 0;
+let openTotal = 0, openReviewed = 0;
+
+DATA.forEach((stage, sIdx) => {
+  const num = String(sIdx + 1).padStart(2, '0');
+
+  const link = document.createElement('a');
+  link.href = '#' + stage.id;
+  link.textContent = num + ' · ' + stage.title;
+  jumpNav.appendChild(link);
+
+  const section = document.createElement('section');
+  section.className = 'stage';
+  section.id = stage.id;
+
+  const mcCount = stage.questions.filter(q => q.type === 'mc').length;
+  const openCount = stage.questions.filter(q => q.type === 'open').length;
+
+  section.innerHTML = `
+    <div class="stage-head">
+      <div>
+        <div class="eyebrow">${num}</div>
+        <h2>${stage.title}</h2>
+        <div class="blurb">${stage.blurb}</div>
+      </div>
+      <div class="stage-count">${mcCount} MC <b>&middot;</b> ${openCount} reasoning</div>
+    </div>
+  `;
+
+  stage.questions.forEach((q, qIdx) => {
+    const qEl = document.createElement('div');
+    qEl.className = 'q';
+
+    if (q.type === 'mc') {
+      mcTotal++;
+      qEl.innerHTML = `
+        <div class="q-top"><span class="q-tag mc">MC</span><span class="q-prompt">${q.prompt}</span></div>
+        <div class="opts"></div>
+        <div class="explain"></div>
+      `;
+      const optsWrap = qEl.querySelector('.opts');
+      const explainWrap = qEl.querySelector('.explain');
+      explainWrap.textContent = q.explain;
+
+      q.options.forEach((optText, oIdx) => {
+        const btn = document.createElement('button');
+        btn.className = 'opt';
+        btn.innerHTML = `<span class="k">${String.fromCharCode(65 + oIdx)}</span><span>${optText}</span>`;
+        btn.addEventListener('click', () => {
+          if (btn.disabled) return;
+          const buttons = optsWrap.querySelectorAll('.opt');
+          buttons.forEach(b => b.disabled = true);
+          if (oIdx === q.correct) {
+            btn.classList.add('correct');
+          } else {
+            btn.classList.add('wrong');
+            buttons[q.correct].classList.add('correct');
+          }
+          buttons.forEach(b => { if (!b.classList.contains('correct') && !b.classList.contains('wrong')) b.classList.add('dim'); });
+          explainWrap.classList.add('show');
+          mcAnswered++;
+          updateStats();
+        });
+        optsWrap.appendChild(btn);
+      });
+    } else {
+      openTotal++;
+      qEl.innerHTML = `
+        <div class="q-top"><span class="q-tag">Reasoning</span><span class="q-prompt">${q.prompt}</span></div>
+        <button class="reveal-btn">Reveal model answer</button>
+        <div class="model"><span class="lbl">Model answer</span>${q.model}</div>
+        <label class="check-row"><input type="checkbox" class="review-check"> Mark reviewed</label>
+      `;
+      const revealBtn = qEl.querySelector('.reveal-btn');
+      const modelEl = qEl.querySelector('.model');
+      revealBtn.addEventListener('click', () => {
+        modelEl.classList.toggle('show');
+        revealBtn.textContent = modelEl.classList.contains('show') ? 'Hide model answer' : 'Reveal model answer';
+      });
+      const checkbox = qEl.querySelector('.review-check');
+      checkbox.addEventListener('change', () => {
+        openReviewed += checkbox.checked ? 1 : -1;
+        updateStats();
+      });
+    }
+
+    section.appendChild(qEl);
+  });
+
+  stagesEl.appendChild(section);
+});
+
+function updateStats() {
+  document.getElementById('mcScore').textContent = mcAnswered + '/' + mcTotal;
+  document.getElementById('openScore').textContent = openReviewed + '/' + openTotal;
+  const totalDone = mcAnswered + openReviewed;
+  const totalAll = mcTotal + openTotal;
+  document.getElementById('finalScore').textContent = totalDone + ' / ' + totalAll;
+  const msgEl = document.getElementById('finalMsg');
+  if (totalDone === 0) {
+    msgEl.textContent = 'Answer everything above to see where you stand.';
+  } else if (totalDone < totalAll) {
+    msgEl.textContent = (totalAll - totalDone) + ' left across both question types.';
+  } else {
+    msgEl.textContent = 'All sections covered. Reload or reset to run it again.';
+  }
+}
+updateStats();
+
+document.getElementById('resetBtn').addEventListener('click', () => location.reload());
+</script>
+</body>
+</html>
